@@ -94,6 +94,7 @@ def _render_portfolio_agent(user_id: int) -> None:
         question = st.text_input(
             "Agent question", placeholder="Explain my portfolio journey using current facts and recorded values", max_chars=2000
         )
+        use_mcp = st.checkbox("Use MCP tools", help="Connect to the local Chronos MCP server over stdio.")
         submitted = st.form_submit_button("Run agent")
     if submitted:
         if not question.strip():
@@ -101,7 +102,7 @@ def _render_portfolio_agent(user_id: int) -> None:
         else:
             try:
                 with st.spinner("Exploring your portfolio with up to four read-tool calls…"):
-                    result = api_client.ask_portfolio_agent(user_id, question)
+                    result = api_client.ask_portfolio_agent(user_id, question, use_mcp=use_mcp)
                 st.session_state["agent_result"] = {"question": question, **result}
             except ApiError as error:
                 st.error(str(error))
@@ -109,6 +110,8 @@ def _render_portfolio_agent(user_id: int) -> None:
     if result:
         st.write(f"Question: {result['question']}")
         st.markdown(result["answer"])
+        if result.get("tool_transport") == "mcp":
+            st.caption("Tool transport: MCP (stdio)")
         for number, call in enumerate(result["tool_calls"], start=1):
             with st.expander(f"Tool {number}: {call['tool_name']}"):
                 st.write("Arguments")

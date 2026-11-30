@@ -249,7 +249,7 @@ def test_ai_demo_tabs_show_rag_sources_and_agent_tool_results(offline_ui, alice,
             {"title": "Unrealized gain", "passage": "Market value minus cost basis.", "score": 0.9}
         ],
     }, raising=False)
-    monkeypatch.setattr(client_backend_api, "ask_portfolio_agent", lambda *args: {
+    monkeypatch.setattr(client_backend_api, "ask_portfolio_agent", lambda *args, **kwargs: {
         "answer": "Your cash is $100,000.", "tool_calls": [
             {"tool_name": "read_my_portfolio", "arguments": {}, "result": '{"cash_balance":100000}'}
         ],
@@ -273,6 +273,33 @@ def test_ai_demo_tabs_show_rag_sources_and_agent_tool_results(offline_ui, alice,
     assert any("An unsold gain" in text.value for text in app.markdown)
 
 
+def test_agent_form_sends_mcp_selection_and_labels_tool_trace(offline_ui, alice, monkeypatch):
+    requests_sent = []
+    post = requests.post
+
+    def post_with_agent_reply(url, json=None, **kwargs):
+        if urlsplit(url).path != "/portfolio/agent":
+            return post(url, json=json, **kwargs)
+        requests_sent.append(json)
+        reply = requests.Response()
+        reply.status_code = 200
+        reply._content = b'{"answer":"Your cash is $100,000.","tool_calls":[],"tool_transport":"mcp"}'
+        return reply
+
+    monkeypatch.setattr(requests, "post", post_with_agent_reply)
+    offline_ui.session_state["user"] = {"id": alice.id, "role": alice.role, "name": alice.name}
+    app = offline_ui.run()
+    option = next((widget for widget in app.checkbox if widget.label == "Use MCP tools"), None)
+    assert option is not None
+    option.check()
+    next(widget for widget in app.text_input if widget.label == "Agent question").set_value("Explain my cash")
+    next(widget for widget in app.button if widget.label == "Run agent").click().run()
+
+    assert not app.exception
+    assert requests_sent == [{"user_id": alice.id, "question": "Explain my cash", "use_mcp": True}]
+    assert any(caption.value == "Tool transport: MCP (stdio)" for caption in app.caption)
+
+
 @pytest.mark.parametrize("feature,label,button", [
     ("rag", "Handbook question", "Ask handbook"),
     ("agent", "Agent question", "Run agent"),
@@ -280,7 +307,7 @@ def test_ai_demo_tabs_show_rag_sources_and_agent_tool_results(offline_ui, alice,
 def test_ai_demo_errors_render_without_breaking_dashboard(offline_ui, alice, monkeypatch, feature, label, button):
     import client_backend_api
 
-    def unavailable(*args):
+    def unavailable(*args, **kwargs):
         raise client_backend_api.ApiError("Ollama is unavailable")
 
     function = "ask_handbook_rag" if feature == "rag" else "ask_portfolio_agent"

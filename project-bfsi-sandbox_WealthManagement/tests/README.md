@@ -52,7 +52,7 @@ After the business stories, read the relevant file in [engineering/](engineering
 | [test_query_counts.py](engineering/test_query_counts.py) | Bounded SQL queries as holdings, dates, and requested symbols grow. |
 | [test_transactions.py](engineering/test_transactions.py) | Real request commits, failed-write rollback, and preview non-mutation. |
 | [test_ui.py](engineering/test_ui.py) | Offline Streamlit rendering, request counts, stale previews, and chat replies, clearing and connection errors. |
-| [test_ai.py](engineering/test_ai.py) | Optional LlamaIndex lessons and their HTTP endpoints: bounded chat, retrieved evidence, executed read-tool traces, limits, permission checks and visible errors, with network responses replaced. |
+| [test_ai.py](engineering/test_ai.py) | Optional LlamaIndex lessons and their HTTP endpoints: bounded chat, retrieved evidence, direct and MCP read-tool traces, limits, permission checks and visible errors, with model responses replaced. |
 
 Business examples and boundary checks sometimes exercise the same rule for
 different reasons. A direct trade check proves the calculation; an HTTP check
@@ -75,7 +75,7 @@ owner instead of repeating a complete journey in another file.
 
 Run serially in a separate process. The shared `client` fixture flushes changes;
 real request commit/rollback is checked separately in `test_transactions.py`.
-Streamlit tests establish rendered state, not browser layout. Live price downloads,
-model outputs, and MCP transport need separate verification when changed.
-Install `uv sync --extra ai` to run the standalone AI checks. Without that extra,
-the optional AI test module is skipped; the baseline suite remains independent.
+Streamlit tests establish rendered state. Live price downloads, live model results,
+and the MCP subprocess can be checked separately from the in-process contracts.
+Install `uv sync --locked --extra ai --extra m12` to run all AI checks. The baseline
+suite runs with neither extra installed.

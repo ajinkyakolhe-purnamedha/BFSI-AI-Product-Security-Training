@@ -56,11 +56,11 @@ def ask_handbook_rag(user_id: int, question: str) -> dict:
         raise ApiError("Could not reach the RAG API. Check the backend and try again.") from error
 
 
-def ask_portfolio_agent(user_id: int, question: str) -> dict:
+def ask_portfolio_agent(user_id: int, question: str, *, use_mcp: bool = False) -> dict:
     try:
         return _handle(requests.post(
             f"{API_BASE_URL}/portfolio/agent",
-            json={"user_id": user_id, "question": question}, timeout=630,
+            json={"user_id": user_id, "question": question, "use_mcp": use_mcp}, timeout=630,
         ))
     except requests.RequestException as error:
         raise ApiError("Could not reach the agent API. Check the backend and try again.") from error

@@ -30,6 +30,8 @@ uv run --extra ai python -m streamlit run ui/app_navigation.py
 
 Run the backend and UI in separate terminals.
 
+Add `--extra m12` alongside `--extra ai` for the [agent's MCP mode](chronos/ai/README.md#use-mcp-in-the-agent).
+
 Check the selected Python:
 
 ```bash

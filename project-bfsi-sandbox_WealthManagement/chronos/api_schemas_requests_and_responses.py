@@ -159,6 +159,10 @@ class HandbookRagResponse(BaseModel):
     sources: list[HandbookSourceResponse]
 
 
+class PortfolioAgentRequest(InvestorAIQuestionRequest):
+    use_mcp: bool = False
+
+
 class AgentToolReadResponse(BaseModel):
     tool_name: str
     arguments: dict[str, object]
@@ -168,3 +172,4 @@ class AgentToolReadResponse(BaseModel):
 class PortfolioAgentResponse(BaseModel):
     answer: str
     tool_calls: list[AgentToolReadResponse]
+    tool_transport: Literal["direct", "mcp"]

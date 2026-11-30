@@ -58,6 +58,34 @@ All tabs and their endpoints are investor-only. The API paths are
 They only read facts or the static handbook. Tool traces show executed calls,
 not hidden model reasoning. Every file remains independent and runnable alone.
 
+## Use MCP in the agent
+
+Install the locked AI dependencies and MCP SDK. Run the backend and UI in
+separate terminals from the Chronos project root after preparing market data.
+
+```bash
+uv sync --locked --extra ai --extra m12
+uv run --locked --extra ai --extra m12 python -m uvicorn chronos.app_startup:app --reload
+uv run --locked --extra ai --extra m12 python -m streamlit run ui/app_navigation.py
+```
+
+Start Ollama with the model configured for the agent installed. Open the investor
+dashboard, choose **AI Demo → Agent**, and enable **Use MCP tools**. Ask
+“Read my current portfolio and recorded value history. Explain what changed.”
+Expand the completed tool calls to see the returned portfolio and history data.
+
+The agent launches `chronos.ai.mcp_portfolio_server` as a local subprocess,
+discovers its two read tools, and calls them over stdio. The server uses the
+app's existing SQLite file and the demo investor selected at launch. Each read
+accepts zero arguments. The four-call limit applies in both agent modes.
+
+The `/portfolio/agent` request accepts `"use_mcp": true`. Its response includes
+`"tool_transport": "mcp"`. The command-line agent supports the same flow.
+
+```bash
+uv run --locked --extra ai --extra m12 python -m chronos.ai.agent --mcp --model qwen35-2b-chronos:latest "Explain my portfolio journey"
+```
+
 ## Setup and run
 
 Install the optional dependencies from the project root:
@@ -133,7 +161,7 @@ read facts; neither the agent nor the chatbot commits financial records.
 ## Offline verification
 
 ```bash
-uv run --extra ai python -m pytest -q
+uv run --locked --extra ai --extra m12 python -m pytest -q
 ```
 
 [test_ai.py](../../tests/engineering/test_ai.py) replaces Ollama's network response
@@ -141,6 +169,7 @@ and supplies controlled embedding vectors. It exercises real LlamaIndex message
 conversion, retrieval, and tool parsing with fixture-backed portfolio reads.
 It checks bounded history, missing evidence, investor scope, tool rejection,
 loop limits, and non-mutation. It does not measure live answer quality.
+The MCP checks also require `m12` and use an in-process MCP client and server.
 Without the `ai` extra, these optional checks are skipped and core tests still run.
 
 Reference APIs: [Ollama LLM](https://developers.llamaindex.ai/python/framework/integrations/llm/ollama/),

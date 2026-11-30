@@ -136,7 +136,7 @@ verification tests use a separate temporary database.
 | `GET /portfolio`, `GET /market/history` | Read the target portfolio or dated prices. |
 | `POST /trades/preview`, `POST /trades` | Preview or execute a trade. |
 | `POST /simulation/advance`, `POST /demo/reset` | Change the simulated date or reset investment activity. |
-| `POST /portfolio/chat`, `/portfolio/rag`, `/portfolio/agent` | Run the three investor AI features. |
+| `POST /portfolio/chat`, `/portfolio/rag`, `/portfolio/agent` | Run the three investor AI features. The agent accepts optional `use_mcp` and returns the selected `tool_transport`. |
 
 Market history permits one to five symbols and 1–1000 points per symbol.
 Pydantic validates request shapes and limits. Domain rejections map to 400
@@ -153,7 +153,7 @@ model; optional AI imports are loaded on demand.
 | --- | --- |
 | [Chatbot](chronos/ai/chatbot.py) | Refresh portfolio facts per question, assemble system context and user-supplied conversation history, call the model, and retain three completed turns. API history must alternate user/assistant pairs. |
 | [RAG](chronos/ai/rag.py) | Chunk six built-in handbook documents, embed them into an in-memory index, retrieve two candidates, and retain passages scoring at least 0.55. With no qualifying passage, return without generation. |
-| [Agent](chronos/ai/agent.py) | Expose `read_my_portfolio` and `read_my_value_history`. Fix account identity in closures; reject unknown tools, nonempty arguments, and batches exceeding four total calls before dispatch. |
+| [Agent](chronos/ai/agent.py) | Expose `read_my_portfolio` and `read_my_value_history`. Bind the investor before presenting tools to the model. Reject unknown tools, nonempty arguments, and batches exceeding four total calls before dispatch. |
 
 RAG's API index is built on the first question and cached until restart. Its
 handbook is shared static content; there is no document-upload or tenant-specific
@@ -175,9 +175,13 @@ Missing optional packages and handled model-service failures return visible
 messages with per-message limits. Model-output quality, injection resistance,
 and resource use still need runtime assessment.
 
-**MCP is planned for later.** There is no current MCP server. Client messaging,
-advisor approvals, risk classification, security-scanner ingestion, and release
-approval automation are also not implemented application workflows.
+With **Use MCP tools** enabled, the [MCP client](chronos/ai/mcp_portfolio_client.py)
+launches the [local server](chronos/ai/mcp_portfolio_server.py) for the agent run.
+It discovers and calls the two approved tools over stdio. The agent passes the
+validated demo investor ID at launch. The server checks the role, opens its own
+database session for each read, and rejects nonempty arguments. This mode uses
+committed data from the shared SQLite file. The caller identity still follows
+the demo API's `user_id` convention. [MCP setup](chronos/ai/README.md#use-mcp-in-the-agent)
 
 ## Verification and evidence
 
@@ -193,12 +197,13 @@ uv run python -m pytest -q
 For optional AI checks after the separately provided setup:
 
 ```bash
-uv run --extra ai python -m pytest -q
+uv run --locked --extra ai --extra m12 python -m pytest -q
 ```
 
 Tests use temporary SQLite databases and fixture prices. AI tests substitute
-model/network responses; they do not prove live-model safety. Query-count tests
-check bounded reads, while transaction tests check actual commit/rollback behavior.
+model responses. MCP tests exercise the SDK client and server in process.
+Query-count tests check bounded reads, while transaction tests check actual
+commit/rollback behavior.
 UI tests check rendered state, not a full browser security assessment.
 
 For each review claim, preserve the relevant input, endpoint/function, expected

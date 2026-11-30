@@ -4,6 +4,7 @@ from copy import deepcopy
 from datetime import date
 import json
 
+import anyio
 import pytest
 from sqlalchemy import func, select
 
@@ -412,6 +413,7 @@ def test_agent_endpoint_returns_executed_tool_trace_without_writing(
     assert response.status_code == 200
     payload = response.json()
     assert payload["answer"] == "Your portfolio is cash only."
+    assert payload["tool_transport"] == "direct"
     assert [call["tool_name"] for call in payload["tool_calls"]] == ["read_my_portfolio", "read_my_value_history"]
     assert payload["tool_calls"][0]["arguments"] == {}
     assert json.loads(payload["tool_calls"][0]["result"])["cash_balance"] == 100000
@@ -421,9 +423,73 @@ def test_agent_endpoint_returns_executed_tool_trace_without_writing(
     assert db.scalar(select(func.count(PortfolioValueSnapshot.id))) == 1
 
 
-@pytest.mark.parametrize("feature", ["rag", "agent"])
-def test_ai_demo_endpoints_reject_advisors(client, advisor, feature):
-    response = client.post(f"/portfolio/{feature}", json={"user_id": advisor.id, "question": "Explain"})
+def test_agent_endpoint_can_read_portfolio_over_mcp(
+    client, alice_account, bob, db, model_exchange, monkeypatch
+):
+    pytest.importorskip("mcp", reason="Install the optional m12 extra")
+    from chronos import api_routes_portfolio
+    from chronos.ai import mcp_portfolio_client
+    from chronos.ai.mcp_portfolio_server import create_portfolio_mcp_server
+
+    execute_investor_trade(
+        db, alice_account,
+        TradeRequest(user_id=alice_account.user_id, symbol="AAPL", side="BUY", amount=1080),
+    )
+    db.commit()
+    monkeypatch.setattr(
+        mcp_portfolio_client, "_stdio_server_parameters",
+        lambda investor_user_id, database_url: create_portfolio_mcp_server(investor_user_id),
+    )
+    llm, responses, requests = model_exchange
+    responses.extend([
+        {"role": "assistant", "content": "", "tool_calls": [
+            {"function": {"name": "read_my_portfolio", "arguments": {}}},
+            {"function": {"name": "read_my_value_history", "arguments": {}}},
+        ]},
+        {"role": "assistant", "content": "Alice holds AAPL."},
+    ])
+    monkeypatch.setattr(api_routes_portfolio, "get_agent_model", lambda: llm)
+
+    response = client.post("/portfolio/agent", json={
+        "user_id": alice_account.user_id, "question": "Explain my journey", "use_mcp": True,
+    })
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["tool_transport"] == "mcp"
+    assert payload["answer"] == "Alice holds AAPL."
+    portfolio, history = [json.loads(call["result"]) for call in payload["tool_calls"]]
+    assert portfolio["user_id"] == alice_account.user_id != bob.id
+    assert portfolio["cash_balance"] == 98920
+    assert history["observations"][0]["total_value"] == 100000
+    assert {tool["function"]["name"] for tool in requests[0]["tools"]} == {
+        "read_my_portfolio", "read_my_value_history",
+    }
+    assert db.scalar(select(func.count(Trade.id))) == 1
+
+
+def test_mcp_server_rejects_arguments_and_unlisted_tools(alice, bob, db):
+    mcp = pytest.importorskip("mcp", reason="Install the optional m12 extra")
+    from chronos.ai.mcp_portfolio_server import create_portfolio_mcp_server
+
+    db.commit()
+
+    async def check_tools():
+        async with mcp.Client(create_portfolio_mcp_server(alice.id)) as client:
+            tools = (await client.list_tools()).tools
+            assert {tool.name for tool in tools} == {"read_my_portfolio", "read_my_value_history"}
+            assert all(tool.annotations.read_only_hint for tool in tools)
+            override = await client.call_tool("read_my_portfolio", {"user_id": bob.id})
+            unknown = await client.call_tool("execute_trade", {})
+            assert override.is_error
+            assert unknown.is_error
+
+    anyio.run(check_tools)
+
+
+@pytest.mark.parametrize("feature,mode", [("rag", {}), ("agent", {}), ("agent", {"use_mcp": True})])
+def test_ai_demo_endpoints_reject_advisors(client, advisor, feature, mode):
+    response = client.post(f"/portfolio/{feature}", json={"user_id": advisor.id, "question": "Explain", **mode})
     assert response.status_code == 403
 
 

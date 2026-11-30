@@ -15,6 +15,7 @@ from chronos.api_schemas_requests_and_responses import (
     PortfolioChatResponse,
     InvestorAIQuestionRequest,
     HandbookRagResponse,
+    PortfolioAgentRequest,
     PortfolioAgentResponse,
     TradePreviewResponse,
     TradeRequest,
@@ -124,7 +125,7 @@ def ask_handbook(
 
 @router.post("/portfolio/agent", response_model=PortfolioAgentResponse)
 def explore_portfolio(
-    request: InvestorAIQuestionRequest, db: Session = Depends(get_database_session)
+    request: PortfolioAgentRequest, db: Session = Depends(get_database_session)
 ) -> PortfolioAgentResponse:
     with translate_domain_errors():
         get_account_for_investor_user(db, request.user_id)
@@ -135,17 +136,26 @@ def explore_portfolio(
 
             tool_reads: list[ToolRead] = []
             answer = run_portfolio_agent(
-                db, get_agent_model(), request.user_id, request.question, tool_reads
+                db, get_agent_model(), request.user_id, request.question, tool_reads,
+                use_mcp=request.use_mcp,
             )
         except ImportError as error:
-            raise HTTPException(status_code=503, detail="Install the AI extra with: uv sync --extra ai") from error
+            install_command = "uv sync --extra ai --extra m12" if request.use_mcp else "uv sync --extra ai"
+            raise HTTPException(status_code=503, detail=f"Install the agent dependencies with: {install_command}") from error
         except (HTTPError, ResponseError, ConnectionError, RuntimeError, ValueError) as error:
+            connection_help = "Check Ollama and CHRONOS_AGENT_MODEL."
+            if request.use_mcp:
+                connection_help += " Check that the local MCP server can read the Chronos database."
             raise HTTPException(
                 status_code=503,
-                detail=("Agent stopped without a completed answer. Check Ollama and CHRONOS_AGENT_MODEL; "
-                        "the model must choose only the allowed read tools and finish within four tool calls."),
+                detail=(f"Agent stopped without a completed answer. {connection_help} "
+                        "The model must choose only the allowed read tools and finish within four tool calls."),
             ) from error
-        return PortfolioAgentResponse(answer=answer, tool_calls=[asdict(read) for read in tool_reads])
+        return PortfolioAgentResponse(
+            answer=answer,
+            tool_calls=[asdict(read) for read in tool_reads],
+            tool_transport="mcp" if request.use_mcp else "direct",
+        )
 
 
 @router.post("/portfolio/chat", response_model=PortfolioChatResponse)

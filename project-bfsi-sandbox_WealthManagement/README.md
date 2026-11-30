@@ -70,7 +70,8 @@ Activity persists locally between runs. The backend exposes the workflows throug
 
 **AI features:** chatbot explains portfolio facts; RAG answers from the investing
 handbook with sources; agent explores portfolio facts through read-only tools.
-**AI setup will be provided separately offline. MCP will be added later.**
+In the Agent tab, **Use MCP tools** connects those reads to the local Chronos MCP
+server. See the [AI setup and MCP demo](chronos/ai/README.md#use-mcp-in-the-agent).
 
 ## Business workflows
 
@@ -81,7 +82,8 @@ handbook with sources; agent explores portfolio facts through read-only tools.
 3. **Review a client:** Demo Advisor → open Alice's portfolio → inspect holdings,
    history, and peer comparison.
 4. **Explore with AI:** Alice → AI Demo → ask a question → inspect the answer,
-   retrieved sources, or executed tools.
+   retrieved sources, or executed tools. Enable **Use MCP tools** in the Agent
+   tab to see portfolio reads through MCP.
 
 ## Reset or test
 

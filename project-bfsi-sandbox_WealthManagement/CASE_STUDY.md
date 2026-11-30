@@ -24,8 +24,10 @@ Three AI features extend Alice's workspace:
 | Handbook RAG | Explain investing concepts with supporting passages. | A shared, built-in handbook and the user's question. |
 | Portfolio agent | Explore current value and recorded value changes. | Two read-only tools for portfolio facts and saved observations. |
 
-These features are implemented. AI runtime setup will be provided separately
-offline. An MCP server is planned for later; it is outside the current assessment.
+The agent offers an MCP mode that runs its two portfolio reads through a local
+stdio server. The application selects the demo investor when it launches the
+server. Review the [AI setup](chronos/ai/README.md#use-mcp-in-the-agent) to exercise
+this path.
 
 ## Your role
 
@@ -63,8 +65,9 @@ proof that an answer is correct.
    role changes, invalid amounts, repeated requests, or business state. Specify
    expected behavior before testing.
 3. **Trace an AI request.** Inspect portfolio context and chat history, retrieved
-   handbook text, or proposed tool calls. Separate prompt instructions from
-   controls enforced by Python.
+   handbook text, or proposed tool calls. For an MCP run, trace tool discovery,
+   the launch-time account scope, and the executed read. Separate prompt
+   instructions from controls enforced by Python.
 4. **Reproduce or reject a finding.** Compare source analysis with responses and
    stored state. Record failed hypotheses as well as confirmed issues.
 5. **Propose and verify a fix.** Define the invariant, make the smallest justified
@@ -93,5 +96,5 @@ substituted-model tests from live-model observations.
 Use the authorized local sandbox and synthetic identities. Preserve a repeatable
 starting state; reset only when the scenario calls for it. Additional test
 identities must be created explicitly—the shipped UI seeds only Alice and Demo
-Advisor. Scanner outputs, external infrastructure, and future MCP behavior need
-separate evidence if introduced into an assessment.
+Advisor. Scanner outputs, external infrastructure, and remote MCP deployments
+need separate evidence if introduced into an assessment.
